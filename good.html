@@ -1,0 +1,2904 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>排班系统 - 实时更新与数据持久化</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: "Microsoft YaHei", sans-serif;
+        }
+        body {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        .container {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+        }
+        h2 {
+            color: #3498db;
+            padding-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+        }
+        h3 {
+            color: #2c3e50;
+            padding: 10px;
+            background-color: #f8f9fa;
+            border-radius: 4px;
+            margin-top: 20px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .toggle-icon {
+            font-size: 18px;
+            transition: transform 0.3s;
+        }
+        .collapsed .toggle-icon {
+            transform: rotate(-90deg);
+        }
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+        }
+        label {
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input, select, button {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            margin-top: 10px;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        button.secondary {
+            background-color: #95a5a6;
+        }
+        button.secondary:hover {
+            background-color: #7f8c8d;
+        }
+        button.small {
+            padding: 4px 8px;
+            font-size: 12px;
+            margin: 0 2px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: center;
+        }
+        th {
+            background-color: #f2f2f2;
+            font-weight: bold;
+        }
+        .weekday {
+            background-color: #e8f4fd;
+        }
+        .weekend {
+            background-color: #fff0e0;
+        }
+        .today {
+            background-color: #ffeaa7;
+            font-weight: bold;
+        }
+        .special-date {
+            background-color: #e8f6f3;
+            border: 2px solid #1abc9c;
+        }
+        .staff-list {
+            margin-top: 20px;
+            transition: max-height 0.3s ease-out;
+            overflow: hidden;
+        }
+        .collapsed .staff-list {
+            max-height: 0;
+        }
+        .staff-item {
+            padding: 10px;
+            background-color: #f8f9fa;
+            border-radius: 4px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            cursor: move;
+            transition: background-color 0.2s;
+            border-left: 4px solid #3498db;
+        }
+        .staff-item:hover {
+            background-color: #e9ecef;
+        }
+        .staff-item.dragging {
+            opacity: 0.5;
+            background-color: #d1ecf1;
+        }
+        .staff-index {
+            background-color: #3498db;
+            color: white;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 15px;
+            flex-shrink: 0;
+        }
+        .staff-name {
+            flex-grow: 1;
+            text-align: left;
+            padding: 0 10px;
+        }
+        .staff-name-input {
+            width: 100%;
+            padding: 5px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+        }
+        .staff-actions {
+            display: flex;
+            gap: 5px;
+        }
+        .instructions {
+            background-color: #f9f9f9;
+            padding: 15px;
+            border-left: 4px solid #3498db;
+            margin: 20px 0;
+        }
+        .staff-management {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            transition: max-height 0.3s ease-out;
+            overflow: hidden;
+        }
+        .collapsed .staff-management {
+            max-height: 0;
+            margin-bottom: 0;
+        }
+        .staff-management input {
+            flex-grow: 1;
+        }
+        .export-options {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .sort-hint {
+            font-size: 14px;
+            color: #7f8c8d;
+            margin-top: 10px;
+            transition: max-height 0.3s ease-out;
+            overflow: hidden;
+        }
+        .collapsed .sort-hint {
+            max-height: 0;
+        }
+        .search-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            align-items: center;
+        }
+        .search-container input, .search-container select {
+            flex-grow: 1;
+        }
+        .month-section {
+            margin-bottom: 30px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .month-header {
+            background-color: #3498db;
+            color: white;
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+        }
+        .month-content {
+            transition: max-height 0.3s ease-out;
+            overflow: hidden;
+        }
+        .month-content.collapsed {
+            max-height: 0;
+        }
+        .special-dates {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #f9f9f9;
+            border-radius: 8px;
+        }
+        .special-date-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+            padding: 10px;
+            background-color: white;
+            border-radius: 4px;
+        }
+        .highlight {
+            background-color: #fff9c4 !important;
+        }
+        .hidden {
+            display: none;
+        }
+        .schedule2-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 30px;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+        }
+        .schedule2-controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .tabs {
+            display: flex;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #ddd;
+        }
+        .tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            border: 1px solid transparent;
+            border-bottom: none;
+            border-radius: 4px 4px 0 0;
+            margin-right: 5px;
+        }
+        .tab.active {
+            background-color: #3498db;
+            color: white;
+            border-color: #ddd;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .staff-tabs {
+            display: flex;
+            margin-bottom: 15px;
+            border-bottom: 1px solid #ddd;
+        }
+        .staff-tab {
+            padding: 8px 16px;
+            cursor: pointer;
+            border: 1px solid transparent;
+            border-bottom: none;
+            border-radius: 4px 4px 0 0;
+            margin-right: 5px;
+            background-color: #f8f9fa;
+        }
+        .staff-tab.active {
+            background-color: #3498db;
+            color: white;
+            border-color: #ddd;
+        }
+        .weekday-weekend-tabs {
+            display: flex;
+            margin-bottom: 15px;
+            border-bottom: 1px solid #ddd;
+        }
+        .weekday-weekend-tab {
+            padding: 8px 16px;
+            cursor: pointer;
+            border: 1px solid transparent;
+            border-bottom: none;
+            border-radius: 4px 4px 0 0;
+            margin-right: 5px;
+            background-color: #f8f9fa;
+        }
+        .weekday-weekend-tab.active {
+            background-color: #3498db;
+            color: white;
+            border-color: #ddd;
+        }
+        @media (max-width: 768px) {
+            .controls {
+                grid-template-columns: 1fr;
+            }
+            .staff-management {
+                flex-direction: column;
+            }
+            .export-options {
+                flex-direction: column;
+            }
+            .staff-item {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .staff-index {
+                margin-bottom: 10px;
+            }
+            .staff-actions {
+                align-self: flex-end;
+                margin-top: 10px;
+            }
+            .search-container {
+                flex-direction: column;
+            }
+            .special-date-item {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .schedule2-controls {
+                flex-direction: column;
+            }
+            .tabs {
+                flex-direction: column;
+            }
+            .tab {
+                margin-right: 0;
+                margin-bottom: 5px;
+                border-radius: 4px;
+            }
+            .staff-tabs {
+                flex-direction: column;
+            }
+            .staff-tab {
+                margin-right: 0;
+                margin-bottom: 5px;
+                border-radius: 4px;
+            }
+            .weekday-weekend-tabs {
+                flex-direction: column;
+            }
+            .weekday-weekend-tab {
+                margin-right: 0;
+                margin-bottom: 5px;
+                border-radius: 4px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>轮换系统</h1>
+    
+    <div class="container">
+        <h2 id="staffManagementToggle">
+            人员管理 <span class="toggle-icon">收缩▼</span>
+        </h2>
+        <div id="staffManagementContent">
+            <div class="staff-tabs">
+                <div class="staff-tab active" data-staff-tab="schedule1">企微轮换人员</div>
+                <div class="staff-tab" data-staff-tab="schedule2">每日轮换人员</div>
+            </div>
+            
+            <!-- 排班表1特有的工作日/周末人员顺序管理 -->
+            <div id="schedule1-weekday-weekend-tabs" class="weekday-weekend-tabs" style="display: none;">
+                <div class="weekday-weekend-tab active" data-order-type="weekday">工作日顺序</div>
+                <div class="weekday-weekend-tab" data-order-type="weekend">周末顺序</div>
+            </div>
+            
+            <div class="staff-management">
+                <input type="text" id="newStaffName" placeholder="输入人员姓名">
+                <button id="addStaffBtn">添加人员</button>
+            </div>
+            <div class="sort-hint">提示：拖拽人员项可以调整排序，点击姓名可以编辑</div>
+            <div class="staff-list" id="staffList"></div>
+        </div>
+    </div>
+    
+    <div class="container">
+        <h2>排班设置</h2>
+        
+        <div class="tabs">
+            <div class="tab active" data-tab="schedule1">企微轮换设置</div>
+            <div class="tab" data-tab="schedule2">每日轮换设置</div>
+        </div>
+        
+        <div id="schedule1-settings" class="tab-content active">
+            <div class="controls">
+                <div class="control-group">
+                    <label for="startDate1">开始日期</label>
+                    <input type="date" id="startDate1" min="2025-01-01" max="2099-12-31" value="2025-01-01">
+                </div>
+                <div class="control-group">
+                    <label for="endDate1">结束日期</label>
+                    <input type="date" id="endDate1" min="2025-01-01" max="2099-12-31" value="2025-12-31">
+                </div>
+                <div class="control-group">
+                    <label for="weekdayStart1">工作日起始人员</label>
+                    <select id="weekdayStart1"></select>
+                </div>
+                <div class="control-group">
+                    <label for="weekendStart1">周末起始人员</label>
+                    <select id="weekendStart1"></select>
+                </div>
+            </div>
+            
+            <div class="special-dates">
+                <h3>特殊日期设置</h3>
+                <div class="controls">
+                    <div class="control-group">
+                        <label for="specialDate1">特殊日期</label>
+                        <input type="date" id="specialDate1">
+                    </div>
+                    <div class="control-group">
+                        <label for="specialStaff1">指定人员</label>
+                        <select id="specialStaff1"></select>
+                    </div>
+                </div>
+                <button id="addSpecialDateBtn1">添加特殊日期</button>
+                <div id="specialDatesList1"></div>
+            </div>
+            
+            <button id="generateBtn1">生成排班表1</button>
+        </div>
+        
+        <div id="schedule2-settings" class="tab-content">
+            <div class="controls">
+                <div class="control-group">
+                    <label for="startDate2">开始日期</label>
+                    <input type="date" id="startDate2" min="2025-01-01" max="2099-12-31" value="2025-01-01">
+                </div>
+                <div class="control-group">
+                    <label for="endDate2">结束日期</label>
+                    <input type="date" id="endDate2" min="2025-01-01" max="2099-12-31" value="2025-12-31">
+                </div>
+                <div class="control-group">
+                    <label for="schedule2Start">起始人员</label>
+                    <select id="schedule2Start"></select>
+                </div>
+            </div>
+            
+            <div class="special-dates">
+                <h3>特殊日期设置</h3>
+                <div class="controls">
+                    <div class="control-group">
+                        <label for="specialDate2">特殊日期</label>
+                        <input type="date" id="specialDate2">
+                    </div>
+                    <div class="control-group">
+                        <label for="specialStaff2">指定人员</label>
+                        <select id="specialStaff2"></select>
+                    </div>
+                </div>
+                <button id="addSpecialDateBtn2">添加特殊日期</button>
+                <div id="specialDatesList2"></div>
+            </div>
+            
+            <button id="generateBtn2">生成排班表2</button>
+        </div>
+    </div>
+    
+    <div class="container">
+        <h2>排班结果</h2>
+        
+        <div class="tabs">
+            <div class="tab active" data-tab="result1">企微轮换结果</div>
+            <div class="tab" data-tab="result2">每日轮换结果</div>
+            <div class="tab" data-tab="combined">合并轮换结果</div>
+        </div>
+        
+        <div id="result1-content" class="tab-content active">
+            <div class="search-container">
+                <select id="yearSelect1">
+                    <option value="">选择年份</option>
+                </select>
+                <select id="monthSelect1">
+                    <option value="">选择月份</option>
+                    <option value="01">1月</option>
+                    <option value="02">2月</option>
+                    <option value="03">3月</option>
+                    <option value="04">4月</option>
+                    <option value="05">5月</option>
+                    <option value="06">6月</option>
+                    <option value="07">7月</option>
+                    <option value="08">8月</option>
+                    <option value="09">9月</option>
+                    <option value="10" selected>10月</option>
+                    <option value="11">11月</option>
+                    <option value="12">12月</option>
+                </select>
+                <button id="filterBtn1">筛选</button>
+                <button id="showAllBtn1" class="secondary">显示全部</button>
+            </div>
+            
+            <div id="scheduleTable1"></div>
+            
+            <div class="export-options">
+                <button id="exportCSVBtn1" class="secondary">导出为CSV</button>
+                <button id="printBtn1" class="secondary">打印企微轮换表</button>
+            </div>
+        </div>
+        
+        <div id="result2-content" class="tab-content">
+            <div class="search-container">
+                <select id="yearSelect2">
+                    <option value="">选择年份</option>
+                </select>
+                <select id="monthSelect2">
+                    <option value="">选择月份</option>
+                    <option value="01">1月</option>
+                    <option value="02">2月</option>
+                    <option value="03">3月</option>
+                    <option value="04">4月</option>
+                    <option value="05">5月</option>
+                    <option value="06">6月</option>
+                    <option value="07">7月</option>
+                    <option value="08">8月</option>
+                    <option value="09">9月</option>
+                    <option value="10" selected>10月</option>
+                    <option value="11">11月</option>
+                    <option value="12">12月</option>
+                </select>
+                <button id="filterBtn2">筛选</button>
+                <button id="showAllBtn2" class="secondary">显示全部</button>
+            </div>
+            
+            <div id="scheduleTable2"></div>
+            
+            <div class="export-options">
+                <button id="exportCSVBtn2" class="secondary">导出为CSV</button>
+                <button id="printBtn2" class="secondary">打印每日轮换表</button>
+            </div>
+        </div>
+        
+        <div id="combined-content" class="tab-content">
+            <div class="search-container">
+                <select id="yearSelectCombined">
+                    <option value="">选择年份</option>
+                </select>
+                <select id="monthSelectCombined">
+                    <option value="">选择月份</option>
+                    <option value="01">1月</option>
+                    <option value="02">2月</option>
+                    <option value="03">3月</option>
+                    <option value="04">4月</option>
+                    <option value="05">5月</option>
+                    <option value="06">6月</option>
+                    <option value="07">7月</option>
+                    <option value="08">8月</option>
+                    <option value="09">9月</option>
+                    <option value="10" selected>10月</option>
+                    <option value="11">11月</option>
+                    <option value="12">12月</option>
+                </select>
+                <button id="filterBtnCombined">筛选</button>
+                <button id="showAllBtnCombined" class="secondary">显示全部</button>
+                <button id="refreshBtnCombined" class="secondary">刷新合并表</button>
+            </div>
+            
+            <div id="combinedTable"></div>
+            
+            <div class="export-options">
+                <button id="exportCSVBtnCombined" class="secondary">导出为CSV</button>
+                <button id="printBtnCombined" class="secondary">打印合并轮换表</button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="instructions">
+        <h3>使用说明</h3>
+        <p>1. 点击"人员管理"标题可以折叠/展开人员管理区域</p>
+        <p>2. 使用人员管理区域的选项卡切换排班表1和排班表2的人员列表</p>
+        <p>3. 排班表1可以分别设置工作日和周末的人员顺序</p>
+        <p>4. 工作日和周末使用不同的人员列表</p>
+        <p>5. 在"人员管理"区域添加或删除人员，点击姓名可以编辑</p>
+        <p>6. 使用选项卡切换排班设置1和排班设置2</p>
+        <p>7. 排班设置1：区分工作日和周末，分别设置起始人员和顺序</p>
+        <p>8. 排班设置2：按顺序排班，不分周末和工作日</p>
+        <p>9. 可以为特殊日期指定特定值班人员</p>
+        <p>10. 点击"生成排班表"按钮查看排班结果</p>
+        <p>11. 在排班结果中，可以点击值班人员单元格进行修改</p>
+        <p>12. 修改后的数据会实时更新到合并表中</p>
+        <p>13. 使用"刷新合并表"按钮可以手动刷新合并轮换结果</p>
+        <p>14. 使用年份和月份筛选功能可以查看特定月份的排班情况</p>
+        <p>15. 排班结果按月分组展示，可以折叠/展开每个月的数据</p>
+        <p>16. 所有数据都会自动保存到本地，刷新页面不会丢失</p>
+        <p>17. 排班结果默认显示2025年10月份数据</p>
+        <p>18. 合并排班结果可以同时查看两个排班表的值班情况</p>
+        <p>19. 打印功能将只打印当前筛选的月份数据</p>
+    </div>
+
+    <script>
+        // 两个排班表独立的人员列表
+        let staffList1 = [
+            "陈孔文", "黄小龙", "全嘉鸿", "麻小倩", "王江姗",
+            "黄鹏威", "张永健", "文吉龙", "周上誉", "田永杰", 
+            "张国磊", "刘淇", "葛佳博"
+        ];
+        
+        // 排班表1的周末人员列表（独立于工作日）
+        let staffList1z = [
+            "张国磊", "田永杰", "周上誉", "文吉龙", "张永健",
+            "黄鹏威", "王江姗", "麻小倩", "全嘉鸿", "黄小龙", 
+            "陈孔文", "葛佳博", "刘淇"
+        ];
+        
+        let staffList2 = [
+            "田永杰", "张永健", "黄小龙", "全嘉鸿", "周上誉",
+            "麻小倩", "王江姗", "黄鹏威", "陈孔文", "葛佳博", 
+            "张国磊", "文吉龙", "刘淇"
+        ];
+        
+        // 排班表1独立的工作日和周末人员顺序
+        let weekdayOrder1 = [...staffList1.keys()]; // [0, 1, 2, ...]
+        let weekendOrder1 = [...staffList1z.keys()]; // [0, 1, 2, ...]
+        
+        // 特殊日期设置
+        let specialDates1 = {};
+        let specialDates2 = {};
+        
+        // 排班结果数据
+        let schedule1Data = {};
+        let schedule2Data = {};
+        
+        // 拖拽相关变量
+        let draggedItem = null;
+        
+        // 人员管理区域折叠状态
+        let staffManagementCollapsed = false;
+        
+        // 当前选中的排班表人员选项卡
+        let currentStaffTab = "schedule1";
+        
+        // 当前选中的排班表1人员顺序类型（工作日/周末）
+        let currentOrderType = "weekday";
+        
+        // 当前筛选条件（默认设置为2025年10月）
+        let currentFilterYear1 = "2025";
+        let currentFilterMonth1 = "10";
+        let currentFilterYear2 = "2025";
+        let currentFilterMonth2 = "10";
+        let currentFilterYearCombined = "2025";
+        let currentFilterMonthCombined = "10";
+
+        document.addEventListener('DOMContentLoaded', function() {
+            // 初始化日期为今年1月1日到12月31日
+            const today = new Date();
+            const year = today.getFullYear();
+            
+            document.getElementById('startDate1').value = `${year}-01-01`;
+            document.getElementById('endDate1').value = `${year}-12-31`;
+            document.getElementById('startDate2').value = `${year}-01-01`;
+            document.getElementById('endDate2').value = `${year}-12-31`;
+            
+            // 初始化年份选择器
+            initializeYearSelectors();
+            
+            // 从本地存储加载数据
+            loadFromLocalStorage();
+            
+            // 初始化人员列表
+            renderStaffList();
+            updateStaffSelectors();
+            
+            // 绑定事件
+            document.getElementById('addStaffBtn').addEventListener('click', addStaff);
+            document.getElementById('generateBtn1').addEventListener('click', generateSchedule1);
+            document.getElementById('generateBtn2').addEventListener('click', generateSchedule2);
+            document.getElementById('exportCSVBtn1').addEventListener('click', exportToCSV1);
+            document.getElementById('exportCSVBtn2').addEventListener('click', exportToCSV2);
+            document.getElementById('exportCSVBtnCombined').addEventListener('click', exportToCSVCombined);
+            document.getElementById('printBtn1').addEventListener('click', printSchedule1);
+            document.getElementById('printBtn2').addEventListener('click', printSchedule2);
+            document.getElementById('printBtnCombined').addEventListener('click', printCombinedSchedule);
+            document.getElementById('staffManagementToggle').addEventListener('click', toggleStaffManagement);
+            document.getElementById('addSpecialDateBtn1').addEventListener('click', addSpecialDate1);
+            document.getElementById('addSpecialDateBtn2').addEventListener('click', addSpecialDate2);
+            document.getElementById('filterBtn1').addEventListener('click', filterByMonth1);
+            document.getElementById('filterBtn2').addEventListener('click', filterByMonth2);
+            document.getElementById('filterBtnCombined').addEventListener('click', filterByMonthCombined);
+            document.getElementById('showAllBtn1').addEventListener('click', showAllMonths1);
+            document.getElementById('showAllBtn2').addEventListener('click', showAllMonths2);
+            document.getElementById('showAllBtnCombined').addEventListener('click', showAllMonthsCombined);
+            document.getElementById('refreshBtnCombined').addEventListener('click', refreshCombinedSchedule);
+            
+            // 人员管理选项卡切换
+            document.querySelectorAll('.staff-tab').forEach(tab => {
+                tab.addEventListener('click', function() {
+                    const tabType = this.getAttribute('data-staff-tab');
+                    currentStaffTab = tabType;
+                    
+                    document.querySelectorAll('.staff-tab').forEach(t => t.classList.remove('active'));
+                    this.classList.add('active');
+                    
+                    // 显示/隐藏排班表1的工作日周末选项卡
+                    const weekdayWeekendTabs = document.getElementById('schedule1-weekday-weekend-tabs');
+                    if (tabType === "schedule1") {
+                        weekdayWeekendTabs.style.display = 'flex';
+                    } else {
+                        weekdayWeekendTabs.style.display = 'none';
+                    }
+                    
+                    renderStaffList();
+                });
+            });
+            
+            // 排班表1工作日/周末顺序选项卡切换
+            document.querySelectorAll('.weekday-weekend-tab').forEach(tab => {
+                tab.addEventListener('click', function() {
+                    const orderType = this.getAttribute('data-order-type');
+                    currentOrderType = orderType;
+                    
+                    document.querySelectorAll('.weekday-weekend-tab').forEach(t => t.classList.remove('active'));
+                    this.classList.add('active');
+                    
+                    renderStaffList();
+                });
+            });
+            
+            // 排班设置选项卡切换
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.addEventListener('click', function() {
+                    const tabType = this.getAttribute('data-tab');
+                    
+                    // 处理设置选项卡
+                    if (tabType.includes('schedule')) {
+                        document.querySelectorAll('.tab[data-tab^="schedule"]').forEach(t => t.classList.remove('active'));
+                        document.querySelectorAll('.tab-content[id$="settings"]').forEach(c => c.classList.remove('active'));
+                        
+                        this.classList.add('active');
+                        document.getElementById(`${tabType}-settings`).classList.add('active');
+                    }
+                    
+                    // 处理结果选项卡
+                    if (tabType.includes('result') || tabType.includes('combined')) {
+                        document.querySelectorAll('.tab[data-tab^="result"], .tab[data-tab="combined"]').forEach(t => t.classList.remove('active'));
+                        document.querySelectorAll('.tab-content[id$="content"], #combined-content').forEach(c => c.classList.remove('active'));
+                        
+                        this.classList.add('active');
+                        
+                        if (tabType === 'combined') {
+                            document.getElementById('combined-content').classList.add('active');
+                        } else {
+                            document.getElementById(`${tabType}-content`).classList.add('active');
+                        }
+                    }
+                });
+            });
+            
+            // 设置默认筛选条件为2025年10月
+            document.getElementById('yearSelect1').value = currentFilterYear1;
+            document.getElementById('monthSelect1').value = currentFilterMonth1;
+            document.getElementById('yearSelect2').value = currentFilterYear2;
+            document.getElementById('monthSelect2').value = currentFilterMonth2;
+            document.getElementById('yearSelectCombined').value = currentFilterYearCombined;
+            document.getElementById('monthSelectCombined').value = currentFilterMonthCombined;
+            
+            // 初始生成一次排班表
+            generateSchedule1();
+            generateSchedule2();
+        });
+        
+        // 刷新合并表函数
+        function refreshCombinedSchedule() {
+            // 重新生成合并表之前，重新获取最新的排班数据
+            generateSchedule1();
+            generateSchedule2();
+            generateCombinedSchedule();
+            alert('合并轮换结果已刷新！');
+        }
+        
+        // 获取当前选中排班表的人员列表
+        function getCurrentStaffList() {
+            if (currentStaffTab === "schedule1") {
+                // 如果是排班表1，根据当前选择的顺序类型返回对应的人员列表
+                if (currentOrderType === "weekday") {
+                    return weekdayOrder1.map(index => staffList1[index]);
+                } else {
+                    return weekendOrder1.map(index => staffList1z[index]);
+                }
+            } else {
+                return staffList2;
+            }
+        }
+        
+        // 获取当前选中排班表的原始人员列表（不按顺序）
+        function getCurrentRawStaffList() {
+            if (currentStaffTab === "schedule1") {
+                return currentOrderType === "weekday" ? staffList1 : staffList1z;
+            } else {
+                return staffList2;
+            }
+        }
+        
+        // 设置当前选中排班表的人员列表
+        function setCurrentStaffList(list) {
+            if (currentStaffTab === "schedule1") {
+                if (currentOrderType === "weekday") {
+                    staffList1 = list;
+                } else {
+                    staffList1z = list;
+                }
+                
+                // 更新顺序数组，确保包含所有人员
+                updateOrderArrays();
+            } else {
+                staffList2 = list;
+            }
+        }
+        
+        // 更新排班表1的顺序数组
+        function updateOrderArrays() {
+            // 确保顺序数组包含所有人员索引
+            if (currentStaffTab === "schedule1") {
+                const allIndices1 = [...staffList1.keys()];
+                const allIndices1z = [...staffList1z.keys()];
+                
+                // 添加新人员到顺序数组
+                allIndices1.forEach(index => {
+                    if (!weekdayOrder1.includes(index)) {
+                        weekdayOrder1.push(index);
+                    }
+                });
+                
+                allIndices1z.forEach(index => {
+                    if (!weekendOrder1.includes(index)) {
+                        weekendOrder1.push(index);
+                    }
+                });
+                
+                // 移除不存在的人员索引
+                weekdayOrder1 = weekdayOrder1.filter(index => index < staffList1.length);
+                weekendOrder1 = weekendOrder1.filter(index => index < staffList1z.length);
+            }
+        }
+        
+        // 本地存储相关函数
+        function saveToLocalStorage() {
+            localStorage.setItem('staffList1', JSON.stringify(staffList1));
+            localStorage.setItem('staffList1z', JSON.stringify(staffList1z));
+            localStorage.setItem('staffList2', JSON.stringify(staffList2));
+            localStorage.setItem('weekdayOrder1', JSON.stringify(weekdayOrder1));
+            localStorage.setItem('weekendOrder1', JSON.stringify(weekendOrder1));
+            localStorage.setItem('specialDates1', JSON.stringify(specialDates1));
+            localStorage.setItem('specialDates2', JSON.stringify(specialDates2));
+            localStorage.setItem('schedule1Data', JSON.stringify(schedule1Data));
+            localStorage.setItem('schedule2Data', JSON.stringify(schedule2Data));
+            localStorage.setItem('currentFilterYear1', currentFilterYear1);
+            localStorage.setItem('currentFilterMonth1', currentFilterMonth1);
+            localStorage.setItem('currentFilterYear2', currentFilterYear2);
+            localStorage.setItem('currentFilterMonth2', currentFilterMonth2);
+            localStorage.setItem('currentFilterYearCombined', currentFilterYearCombined);
+            localStorage.setItem('currentFilterMonthCombined', currentFilterMonthCombined);
+        }
+        
+        function loadFromLocalStorage() {
+            const savedStaffList1 = localStorage.getItem('staffList1');
+            const savedStaffList1z = localStorage.getItem('staffList1z');
+            const savedStaffList2 = localStorage.getItem('staffList2');
+            const savedWeekdayOrder1 = localStorage.getItem('weekdayOrder1');
+            const savedWeekendOrder1 = localStorage.getItem('weekendOrder1');
+            const savedSpecialDates1 = localStorage.getItem('specialDates1');
+            const savedSpecialDates2 = localStorage.getItem('specialDates2');
+            const savedSchedule1Data = localStorage.getItem('schedule1Data');
+            const savedSchedule2Data = localStorage.getItem('schedule2Data');
+            const savedCurrentFilterYear1 = localStorage.getItem('currentFilterYear1');
+            const savedCurrentFilterMonth1 = localStorage.getItem('currentFilterMonth1');
+            const savedCurrentFilterYear2 = localStorage.getItem('currentFilterYear2');
+            const savedCurrentFilterMonth2 = localStorage.getItem('currentFilterMonth2');
+            const savedCurrentFilterYearCombined = localStorage.getItem('currentFilterYearCombined');
+            const savedCurrentFilterMonthCombined = localStorage.getItem('currentFilterMonthCombined');
+            
+            if (savedStaffList1) {
+                staffList1 = JSON.parse(savedStaffList1);
+            }
+            
+            if (savedStaffList1z) {
+                staffList1z = JSON.parse(savedStaffList1z);
+            }
+            
+            if (savedStaffList2) {
+                staffList2 = JSON.parse(savedStaffList2);
+            }
+            
+            if (savedWeekdayOrder1) {
+                weekdayOrder1 = JSON.parse(savedWeekdayOrder1);
+            }
+            
+            if (savedWeekendOrder1) {
+                weekendOrder1 = JSON.parse(savedWeekendOrder1);
+            }
+            
+            if (savedSpecialDates1) {
+                specialDates1 = JSON.parse(savedSpecialDates1);
+            }
+            
+            if (savedSpecialDates2) {
+                specialDates2 = JSON.parse(savedSpecialDates2);
+            }
+            
+            if (savedSchedule1Data) {
+                schedule1Data = JSON.parse(savedSchedule1Data);
+            }
+            
+            if (savedSchedule2Data) {
+                schedule2Data = JSON.parse(savedSchedule2Data);
+            }
+            
+            // 加载筛选条件，如果没有则使用默认值（2025年10月）
+            if (savedCurrentFilterYear1) {
+                currentFilterYear1 = savedCurrentFilterYear1;
+            }
+            if (savedCurrentFilterMonth1) {
+                currentFilterMonth1 = savedCurrentFilterMonth1;
+            }
+            if (savedCurrentFilterYear2) {
+                currentFilterYear2 = savedCurrentFilterYear2;
+            }
+            if (savedCurrentFilterMonth2) {
+                currentFilterMonth2 = savedCurrentFilterMonth2;
+            }
+            if (savedCurrentFilterYearCombined) {
+                currentFilterYearCombined = savedCurrentFilterYearCombined;
+            }
+            if (savedCurrentFilterMonthCombined) {
+                currentFilterMonthCombined = savedCurrentFilterMonthCombined;
+            }
+            
+            // 确保顺序数组与人员列表同步
+            updateOrderArrays();
+        }
+        
+        function initializeYearSelectors() {
+            const yearSelect1 = document.getElementById('yearSelect1');
+            const yearSelect2 = document.getElementById('yearSelect2');
+            const yearSelectCombined = document.getElementById('yearSelectCombined');
+            
+            yearSelect1.innerHTML = '<option value="">选择年份</option>';
+            yearSelect2.innerHTML = '<option value="">选择年份</option>';
+            yearSelectCombined.innerHTML = '<option value="">选择年份</option>';
+            
+            // 添加2025年到2099年的选项
+            for (let year = 2025; year <= 2099; year++) {
+                const option = document.createElement('option');
+                option.value = year;
+                option.textContent = `${year}年`;
+                yearSelect1.appendChild(option);
+                
+                const option2 = document.createElement('option');
+                option2.value = year;
+                option2.textContent = `${year}年`;
+                yearSelect2.appendChild(option2);
+                
+                const option3 = document.createElement('option');
+                option3.value = year;
+                option3.textContent = `${year}年`;
+                yearSelectCombined.appendChild(option3);
+            }
+            
+            // 默认选择当前筛选条件中的年份
+            if (currentFilterYear1) {
+                yearSelect1.value = currentFilterYear1;
+            }
+            if (currentFilterYear2) {
+                yearSelect2.value = currentFilterYear2;
+            }
+            if (currentFilterYearCombined) {
+                yearSelectCombined.value = currentFilterYearCombined;
+            }
+        }
+        
+        function toggleStaffManagement() {
+            const content = document.getElementById('staffManagementContent');
+            const toggleIcon = document.querySelector('#staffManagementToggle .toggle-icon');
+            
+            staffManagementCollapsed = !staffManagementCollapsed;
+            
+            if (staffManagementCollapsed) {
+                content.classList.add('collapsed');
+                toggleIcon.style.transform = 'rotate(-90deg)';
+            } else {
+                content.classList.remove('collapsed');
+                toggleIcon.style.transform = 'rotate(0deg)';
+            }
+        }
+        
+        function formatDate(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+        
+        function renderStaffList() {
+            const staffListContainer = document.getElementById('staffList');
+            staffListContainer.innerHTML = '';
+            
+            const currentList = getCurrentStaffList();
+            const rawList = getCurrentRawStaffList();
+            
+            if (currentList.length === 0) {
+                staffListContainer.innerHTML = '<p>暂无人员，请添加人员。</p>';
+                return;
+            }
+            
+            currentList.forEach((staff, index) => {
+                const staffItem = document.createElement('div');
+                staffItem.className = 'staff-item';
+                staffItem.setAttribute('data-index', index);
+                staffItem.setAttribute('draggable', 'true');
+                
+                // 拖拽事件
+                staffItem.addEventListener('dragstart', handleDragStart);
+                staffItem.addEventListener('dragover', handleDragOver);
+                staffItem.addEventListener('dragenter', handleDragEnter);
+                staffItem.addEventListener('dragleave', handleDragLeave);
+                staffItem.addEventListener('drop', handleDrop);
+                staffItem.addEventListener('dragend', handleDragEnd);
+                
+                const staffIndex = document.createElement('div');
+                staffIndex.className = 'staff-index';
+                staffIndex.textContent = index + 1;
+                
+                const staffName = document.createElement('div');
+                staffName.className = 'staff-name';
+                staffName.textContent = staff;
+                staffName.addEventListener('click', function() {
+                    editStaffName(index, staffName);
+                });
+                
+                const staffActions = document.createElement('div');
+                staffActions.className = 'staff-actions';
+                
+                const upBtn = document.createElement('button');
+                upBtn.className = 'small';
+                upBtn.textContent = '↑';
+                upBtn.title = '上移';
+                upBtn.addEventListener('click', function() {
+                    moveStaffUp(index);
+                });
+                
+                const downBtn = document.createElement('button');
+                downBtn.className = 'small';
+                downBtn.textContent = '↓';
+                downBtn.title = '下移';
+                downBtn.addEventListener('click', function() {
+                    moveStaffDown(index);
+                });
+                
+                const removeBtn = document.createElement('button');
+                removeBtn.className = 'small';
+                removeBtn.textContent = '删除';
+                removeBtn.addEventListener('click', function() {
+                    removeStaff(index);
+                });
+                
+                staffActions.appendChild(upBtn);
+                staffActions.appendChild(downBtn);
+                staffActions.appendChild(removeBtn);
+                
+                staffItem.appendChild(staffIndex);
+                staffItem.appendChild(staffName);
+                staffItem.appendChild(staffActions);
+                staffListContainer.appendChild(staffItem);
+            });
+        }
+        
+        function editStaffName(index, nameElement) {
+            const currentList = getCurrentStaffList();
+            const currentName = currentList[index];
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'staff-name-input';
+            input.value = currentName;
+            
+            // 替换文本为输入框
+            nameElement.parentNode.replaceChild(input, nameElement);
+            input.focus();
+            input.select();
+            
+            // 保存编辑
+            const saveEdit = function() {
+                const newName = input.value.trim();
+                if (newName !== '') {
+                    const rawList = getCurrentRawStaffList();
+                    
+                    if (currentStaffTab === "schedule1") {
+                        // 对于排班表1，需要更新原始人员列表
+                        const currentOrder = currentOrderType === "weekday" ? weekdayOrder1 : weekendOrder1;
+                        const staffIndex = currentOrder[index];
+                        rawList[staffIndex] = newName;
+                        
+                        if (currentOrderType === "weekday") {
+                            staffList1 = rawList;
+                        } else {
+                            staffList1z = rawList;
+                        }
+                    } else {
+                        // 对于排班表2，直接修改
+                        rawList[index] = newName;
+                        staffList2 = rawList;
+                    }
+                    
+                    renderStaffList();
+                    updateStaffSelectors();
+                    generateSchedule1();
+                    generateSchedule2();
+                    saveToLocalStorage();
+                } else {
+                    alert('姓名不能为空');
+                    input.focus();
+                }
+            };
+            
+            // 回车保存
+            input.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    saveEdit();
+                } else if (e.key === 'Escape') {
+                    // 取消编辑
+                    renderStaffList();
+                    updateStaffSelectors();
+                }
+            });
+            
+            // 失去焦点保存
+            input.addEventListener('blur', function() {
+                saveEdit();
+            });
+        }
+        
+        function updateStaffSelectors() {
+            // 排班设置1
+            const weekdayStart1 = document.getElementById('weekdayStart1');
+            const weekendStart1 = document.getElementById('weekendStart1');
+            const specialStaff1 = document.getElementById('specialStaff1');
+            
+            // 排班设置2
+            const schedule2Start = document.getElementById('schedule2Start');
+            const specialStaff2 = document.getElementById('specialStaff2');
+            
+            // 清空所有选择器
+            weekdayStart1.innerHTML = '';
+            weekendStart1.innerHTML = '';
+            specialStaff1.innerHTML = '';
+            schedule2Start.innerHTML = '';
+            specialStaff2.innerHTML = '';
+            
+            // 排班表1工作日选择器
+            const weekdayStaffList = weekdayOrder1.map(index => staffList1[index]);
+            weekdayStaffList.forEach((staff, index) => {
+                const option1 = document.createElement('option');
+                option1.value = weekdayOrder1[index]; // 存储原始索引
+                option1.textContent = `${index + 1}. ${staff}`;
+                
+                weekdayStart1.appendChild(option1);
+            });
+            
+            // 排班表1周末选择器
+            const weekendStaffList = weekendOrder1.map(index => staffList1z[index]);
+            weekendStaffList.forEach((staff, index) => {
+                const option2 = document.createElement('option');
+                option2.value = weekendOrder1[index]; // 存储原始索引
+                option2.textContent = `${index + 1}. ${staff}`;
+                
+                weekendStart1.appendChild(option2);
+            });
+            
+            // 特殊日期选择器使用所有人员（工作日和周末）
+            const allStaff1 = [...staffList1, ...staffList1z];
+            allStaff1.forEach((staff, index) => {
+                const option3 = document.createElement('option');
+                option3.value = index < staffList1.length ? index : `z${index - staffList1.length}`;
+                option3.textContent = `${index + 1}. ${staff}${index < staffList1.length ? ' (工作日)' : ' (周末)'}`;
+                
+                specialStaff1.appendChild(option3);
+            });
+            
+            staffList2.forEach((staff, index) => {
+                const option4 = document.createElement('option');
+                option4.value = index;
+                option4.textContent = `${index + 1}. ${staff}`;
+                
+                const option5 = document.createElement('option');
+                option5.value = index;
+                option5.textContent = `${index + 1}. ${staff}`;
+                
+                schedule2Start.appendChild(option4);
+                specialStaff2.appendChild(option5);
+            });
+            
+            // 默认选择第一个人员
+            if (staffList1.length > 0) {
+                weekdayStart1.value = weekdayOrder1[0];
+            }
+            
+            if (staffList1z.length > 0) {
+                weekendStart1.value = weekendOrder1[0];
+            }
+            
+            if (allStaff1.length > 0) {
+                specialStaff1.value = 0;
+            }
+            
+            if (staffList2.length > 0) {
+                schedule2Start.value = 0;
+                specialStaff2.value = 0;
+            }
+        }
+        
+        function addStaff() {
+            const newStaffName = document.getElementById('newStaffName').value.trim();
+            
+            if (newStaffName === '') {
+                alert('请输入人员姓名');
+                return;
+            }
+            
+            if (currentStaffTab === "schedule1") {
+                if (currentOrderType === "weekday") {
+                    staffList1.push(newStaffName);
+                    weekdayOrder1.push(staffList1.length - 1);
+                } else {
+                    staffList1z.push(newStaffName);
+                    weekendOrder1.push(staffList1z.length - 1);
+                }
+            } else {
+                staffList2.push(newStaffName);
+            }
+            
+            document.getElementById('newStaffName').value = '';
+            
+            renderStaffList();
+            updateStaffSelectors();
+            generateSchedule1();
+            generateSchedule2();
+            saveToLocalStorage();
+        }
+        
+        function removeStaff(index) {
+            const currentList = getCurrentStaffList();
+            
+            if (confirm(`确定要删除 "${currentList[index]}" 吗？`)) {
+                if (currentStaffTab === "schedule1") {
+                    // 对于排班表1，需要从原始列表中删除，并更新顺序数组
+                    const currentOrder = currentOrderType === "weekday" ? weekdayOrder1 : weekendOrder1;
+                    const staffIndex = currentOrder[index];
+                    
+                    if (currentOrderType === "weekday") {
+                        // 从原始列表中删除
+                        staffList1.splice(staffIndex, 1);
+                        
+                        // 更新顺序数组，移除已删除的索引并调整其他索引
+                        weekdayOrder1 = weekdayOrder1
+                            .filter(i => i !== staffIndex)
+                            .map(i => i > staffIndex ? i - 1 : i);
+                    } else {
+                        // 从原始列表中删除
+                        staffList1z.splice(staffIndex, 1);
+                        
+                        // 更新顺序数组，移除已删除的索引并调整其他索引
+                        weekendOrder1 = weekendOrder1
+                            .filter(i => i !== staffIndex)
+                            .map(i => i > staffIndex ? i - 1 : i);
+                    }
+                } else {
+                    // 对于排班表2，直接删除
+                    staffList2.splice(index, 1);
+                }
+                
+                renderStaffList();
+                updateStaffSelectors();
+                generateSchedule1();
+                generateSchedule2();
+                saveToLocalStorage();
+            }
+        }
+        
+        function moveStaffUp(index) {
+            const currentList = getCurrentStaffList();
+            
+            if (index > 0) {
+                if (currentStaffTab === "schedule1") {
+                    // 对于排班表1，调整顺序数组
+                    const currentOrder = currentOrderType === "weekday" ? weekdayOrder1 : weekendOrder1;
+                    
+                    // 交换顺序数组中的位置
+                    [currentOrder[index], currentOrder[index - 1]] = [currentOrder[index - 1], currentOrder[index]];
+                    
+                    if (currentOrderType === "weekday") {
+                        weekdayOrder1 = currentOrder;
+                    } else {
+                        weekendOrder1 = currentOrder;
+                    }
+                } else {
+                    // 对于排班表2，直接交换人员位置
+                    [staffList2[index], staffList2[index - 1]] = [staffList2[index - 1], staffList2[index]];
+                }
+                
+                renderStaffList();
+                updateStaffSelectors();
+                generateSchedule1();
+                generateSchedule2();
+                saveToLocalStorage();
+            }
+        }
+        
+        function moveStaffDown(index) {
+            const currentList = getCurrentStaffList();
+            
+            if (index < currentList.length - 1) {
+                if (currentStaffTab === "schedule1") {
+                    // 对于排班表1，调整顺序数组
+                    const currentOrder = currentOrderType === "weekday" ? weekdayOrder1 : weekendOrder1;
+                    
+                    // 交换顺序数组中的位置
+                    [currentOrder[index], currentOrder[index + 1]] = [currentOrder[index + 1], currentOrder[index]];
+                    
+                    if (currentOrderType === "weekday") {
+                        weekdayOrder1 = currentOrder;
+                    } else {
+                        weekendOrder1 = currentOrder;
+                    }
+                } else {
+                    // 对于排班表2，直接交换人员位置
+                    [staffList2[index], staffList2[index + 1]] = [staffList2[index + 1], staffList2[index]];
+                }
+                
+                renderStaffList();
+                updateStaffSelectors();
+                generateSchedule1();
+                generateSchedule2();
+                saveToLocalStorage();
+            }
+        }
+        
+        // 拖拽功能实现
+        function handleDragStart(e) {
+            draggedItem = this;
+            this.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/html', this.innerHTML);
+        }
+        
+        function handleDragOver(e) {
+            e.preventDefault();
+            return false;
+        }
+        
+        function handleDragEnter(e) {
+            this.classList.add('over');
+        }
+        
+        function handleDragLeave(e) {
+            this.classList.remove('over');
+        }
+        
+        function handleDrop(e) {
+            e.stopPropagation();
+            
+            if (draggedItem !== this) {
+                const fromIndex = parseInt(draggedItem.getAttribute('data-index'));
+                const toIndex = parseInt(this.getAttribute('data-index'));
+                
+                if (currentStaffTab === "schedule1") {
+                    // 对于排班表1，调整顺序数组
+                    const currentOrder = currentOrderType === "weekday" ? weekdayOrder1 : weekendOrder1;
+                    
+                    // 交换顺序数组中的元素
+                    [currentOrder[fromIndex], currentOrder[toIndex]] = [currentOrder[toIndex], currentOrder[fromIndex]];
+                    
+                    if (currentOrderType === "weekday") {
+                        weekdayOrder1 = currentOrder;
+                    } else {
+                        weekendOrder1 = currentOrder;
+                    }
+                } else {
+                    // 对于排班表2，直接交换人员位置
+                    [staffList2[fromIndex], staffList2[toIndex]] = [staffList2[toIndex], staffList2[fromIndex]];
+                }
+                
+                // 重新渲染列表
+                renderStaffList();
+                updateStaffSelectors();
+                generateSchedule1();
+                generateSchedule2();
+                saveToLocalStorage();
+            }
+            
+            return false;
+        }
+        
+        function handleDragEnd(e) {
+            document.querySelectorAll('.staff-item').forEach(item => {
+                item.classList.remove('over');
+                item.classList.remove('dragging');
+            });
+        }
+        
+        function addSpecialDate1() {
+            const specialDate = document.getElementById('specialDate1').value;
+            const specialStaffValue = document.getElementById('specialStaff1').value;
+            
+            if (!specialDate) {
+                alert('请选择特殊日期');
+                return;
+            }
+            
+            // 处理特殊值（包含z前缀的表示周末人员）
+            let staffIndex;
+            if (specialStaffValue.startsWith('z')) {
+                staffIndex = parseInt(specialStaffValue.substring(1)) + staffList1.length;
+            } else {
+                staffIndex = parseInt(specialStaffValue);
+            }
+            
+            specialDates1[specialDate] = staffIndex;
+            renderSpecialDatesList1();
+            generateSchedule1();
+            saveToLocalStorage();
+        }
+        
+        function addSpecialDate2() {
+            const specialDate = document.getElementById('specialDate2').value;
+            const specialStaffIndex = parseInt(document.getElementById('specialStaff2').value);
+            
+            if (!specialDate) {
+                alert('请选择特殊日期');
+                return;
+            }
+            
+            specialDates2[specialDate] = specialStaffIndex;
+            renderSpecialDatesList2();
+            generateSchedule2();
+            saveToLocalStorage();
+        }
+        
+        function renderSpecialDatesList1() {
+            const specialDatesList = document.getElementById('specialDatesList1');
+            specialDatesList.innerHTML = '';
+            
+            if (Object.keys(specialDates1).length === 0) {
+                specialDatesList.innerHTML = '<p>暂无特殊日期设置</p>';
+                return;
+            }
+            
+            Object.keys(specialDates1).forEach(date => {
+                const staffIndexValue = specialDates1[date];
+                let staffName, listType;
+                
+                // 判断人员来自哪个列表
+                if (staffIndexValue < staffList1.length) {
+                    staffName = staffList1[staffIndexValue];
+                    listType = '工作日';
+                } else {
+                    const weekendIndex = staffIndexValue - staffList1.length;
+                    staffName = staffList1z[weekendIndex];
+                    listType = '周末';
+                }
+                
+                const specialDateItem = document.createElement('div');
+                specialDateItem.className = 'special-date-item';
+                
+                const dateSpan = document.createElement('span');
+                dateSpan.textContent = date;
+                dateSpan.style.fontWeight = 'bold';
+                
+                const staffSpan = document.createElement('span');
+                staffSpan.textContent = `${staffName} (${listType})`;
+                
+                const removeBtn = document.createElement('button');
+                removeBtn.className = 'small';
+                removeBtn.textContent = '删除';
+                removeBtn.addEventListener('click', function() {
+                    delete specialDates1[date];
+                    renderSpecialDatesList1();
+                    generateSchedule1();
+                    generateCombinedSchedule(); // 实时更新合并表
+                    saveToLocalStorage();
+                });
+                
+                specialDateItem.appendChild(dateSpan);
+                specialDateItem.appendChild(document.createTextNode(' → '));
+                specialDateItem.appendChild(staffSpan);
+                specialDateItem.appendChild(removeBtn);
+                
+                specialDatesList.appendChild(specialDateItem);
+            });
+        }
+        
+        function renderSpecialDatesList2() {
+            const specialDatesList = document.getElementById('specialDatesList2');
+            specialDatesList.innerHTML = '';
+            
+            if (Object.keys(specialDates2).length === 0) {
+                specialDatesList.innerHTML = '<p>暂无特殊日期设置</p>';
+                return;
+            }
+            
+            Object.keys(specialDates2).forEach(date => {
+                const staffIndex = specialDates2[date];
+                const staffName = staffList2[staffIndex];
+                
+                const specialDateItem = document.createElement('div');
+                specialDateItem.className = 'special-date-item';
+                
+                const dateSpan = document.createElement('span');
+                dateSpan.textContent = date;
+                dateSpan.style.fontWeight = 'bold';
+                
+                const staffSpan = document.createElement('span');
+                staffSpan.textContent = staffName;
+                
+                const removeBtn = document.createElement('button');
+                removeBtn.className = 'small';
+                removeBtn.textContent = '删除';
+                removeBtn.addEventListener('click', function() {
+                    delete specialDates2[date];
+                    renderSpecialDatesList2();
+                    generateSchedule2();
+                    generateCombinedSchedule(); // 实时更新合并表
+                    saveToLocalStorage();
+                });
+                
+                specialDateItem.appendChild(dateSpan);
+                specialDateItem.appendChild(document.createTextNode(' → '));
+                specialDateItem.appendChild(staffSpan);
+                specialDateItem.appendChild(removeBtn);
+                
+                specialDatesList.appendChild(specialDateItem);
+            });
+        }
+        
+        function filterByMonth1() {
+            const year = document.getElementById('yearSelect1').value;
+            const month = document.getElementById('monthSelect1').value;
+            
+            currentFilterYear1 = year;
+            currentFilterMonth1 = month;
+            
+            if (!year || !month) {
+                alert('请选择年份和月份');
+                return;
+            }
+            
+            const monthSections = document.querySelectorAll('.month-section1');
+            monthSections.forEach(section => {
+                const yearMonth = section.getAttribute('data-year-month');
+                if (yearMonth === `${year}-${month}`) {
+                    section.classList.remove('hidden');
+                    // 展开该月份
+                    const content = section.querySelector('.month-content');
+                    if (content.classList.contains('collapsed')) {
+                        section.querySelector('.month-header').click();
+                    }
+                } else {
+                    section.classList.add('hidden');
+                }
+            });
+            
+            saveToLocalStorage();
+        }
+        
+        function filterByMonth2() {
+            const year = document.getElementById('yearSelect2').value;
+            const month = document.getElementById('monthSelect2').value;
+            
+            currentFilterYear2 = year;
+            currentFilterMonth2 = month;
+            
+            if (!year || !month) {
+                alert('请选择年份和月份');
+                return;
+            }
+            
+            const monthSections = document.querySelectorAll('.month-section2');
+            monthSections.forEach(section => {
+                const yearMonth = section.getAttribute('data-year-month');
+                if (yearMonth === `${year}-${month}`) {
+                    section.classList.remove('hidden');
+                    // 展开该月份
+                    const content = section.querySelector('.month-content');
+                    if (content.classList.contains('collapsed')) {
+                        section.querySelector('.month-header').click();
+                    }
+                } else {
+                    section.classList.add('hidden');
+                }
+            });
+            
+            saveToLocalStorage();
+        }
+        
+        function filterByMonthCombined() {
+            const year = document.getElementById('yearSelectCombined').value;
+            const month = document.getElementById('monthSelectCombined').value;
+            
+            currentFilterYearCombined = year;
+            currentFilterMonthCombined = month;
+            
+            if (!year || !month) {
+                alert('请选择年份和月份');
+                return;
+            }
+            
+            const monthSections = document.querySelectorAll('.month-section-combined');
+            monthSections.forEach(section => {
+                const yearMonth = section.getAttribute('data-year-month');
+                if (yearMonth === `${year}-${month}`) {
+                    section.classList.remove('hidden');
+                    // 展开该月份
+                    const content = section.querySelector('.month-content');
+                    if (content.classList.contains('collapsed')) {
+                        section.querySelector('.month-header').click();
+                    }
+                } else {
+                    section.classList.add('hidden');
+                }
+            });
+            
+            saveToLocalStorage();
+        }
+        
+        function showAllMonths1() {
+            currentFilterYear1 = "";
+            currentFilterMonth1 = "";
+            
+            const monthSections = document.querySelectorAll('.month-section1');
+            monthSections.forEach(section => {
+                section.classList.remove('hidden');
+            });
+            
+            // 重置年份和月份选择器
+            document.getElementById('yearSelect1').value = "";
+            document.getElementById('monthSelect1').value = "";
+            
+            saveToLocalStorage();
+        }
+        
+        function showAllMonths2() {
+            currentFilterYear2 = "";
+            currentFilterMonth2 = "";
+            
+            const monthSections = document.querySelectorAll('.month-section2');
+            monthSections.forEach(section => {
+                section.classList.remove('hidden');
+            });
+            
+            // 重置年份和月份选择器
+            document.getElementById('yearSelect2').value = "";
+            document.getElementById('monthSelect2').value = "";
+            
+            saveToLocalStorage();
+        }
+        
+        function showAllMonthsCombined() {
+            currentFilterYearCombined = "";
+            currentFilterMonthCombined = "";
+            
+            const monthSections = document.querySelectorAll('.month-section-combined');
+            monthSections.forEach(section => {
+                section.classList.remove('hidden');
+            });
+            
+            // 重置年份和月份选择器
+            document.getElementById('yearSelectCombined').value = "";
+            document.getElementById('monthSelectCombined').value = "";
+            
+            saveToLocalStorage();
+        }
+        
+        function generateSchedule1() {
+            if (staffList1.length === 0 && staffList1z.length === 0) {
+                alert('请先为排班表1添加人员');
+                return;
+            }
+            
+            const startDate = new Date(document.getElementById('startDate1').value);
+            const endDate = new Date(document.getElementById('endDate1').value);
+            const weekdayStartIndex = parseInt(document.getElementById('weekdayStart1').value);
+            const weekendStartIndex = parseInt(document.getElementById('weekendStart1').value);
+            
+            if (startDate >= endDate) {
+                alert('结束日期必须晚于开始日期');
+                return;
+            }
+            
+            const scheduleTable = document.getElementById('scheduleTable1');
+            scheduleTable.innerHTML = '';
+            
+            // 生成排班数据
+            let currentDate = new Date(startDate);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            
+            // 计算工作日和周末的起始索引（在顺序数组中的位置）
+            let weekdayOrderIndex = weekdayOrder1.indexOf(weekdayStartIndex);
+            let weekendOrderIndex = weekendOrder1.indexOf(weekendStartIndex);
+            
+            // 按月分组数据
+            const scheduleByMonth = {};
+            
+            while (currentDate <= endDate) {
+                const yearMonth = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
+                
+                if (!scheduleByMonth[yearMonth]) {
+                    scheduleByMonth[yearMonth] = [];
+                }
+                
+                const dayOfWeek = currentDate.getDay();
+                const dateStr = formatDate(currentDate);
+                
+                // 检查是否为特殊日期
+                let staffIndex;
+                let isSpecial = false;
+                
+                if (specialDates1[dateStr] !== undefined) {
+                    staffIndex = specialDates1[dateStr];
+                    isSpecial = true;
+                } else if (dayOfWeek >= 1 && dayOfWeek <= 5) {
+                    // 工作日：使用工作日顺序
+                    if (staffList1.length > 0) {
+                        const orderIndex = weekdayOrderIndex % weekdayOrder1.length;
+                        staffIndex = weekdayOrder1[orderIndex];
+                        weekdayOrderIndex = (weekdayOrderIndex + 1) % weekdayOrder1.length;
+                    } else {
+                        staffIndex = 0; // 如果没有工作日人员，使用默认
+                    }
+                } else {
+                    // 周末：使用周末顺序
+                    if (staffList1z.length > 0) {
+                        const orderIndex = weekendOrderIndex % weekendOrder1.length;
+                        staffIndex = weekendOrder1[orderIndex] + staffList1.length; // 加上工作日人员数量作为偏移
+                        weekendOrderIndex = (weekendOrderIndex + 1) % weekendOrder1.length;
+                    } else {
+                        staffIndex = staffList1.length; // 如果没有周末人员，使用默认
+                    }
+                }
+                
+                scheduleByMonth[yearMonth].push({
+                    date: new Date(currentDate),
+                    dateStr: dateStr,
+                    dayOfWeek: dayOfWeek,
+                    staffIndex: staffIndex,
+                    isSpecial: isSpecial
+                });
+                
+                // 增加一天
+                currentDate.setDate(currentDate.getDate() + 1);
+            }
+            
+            // 保存排班数据
+            schedule1Data = scheduleByMonth;
+            
+            // 按月创建表格
+            Object.keys(scheduleByMonth).sort().forEach(monthKey => {
+                const monthData = scheduleByMonth[monthKey];
+                const firstDate = monthData[0].date;
+                const monthName = `${firstDate.getFullYear()}年${firstDate.getMonth() + 1}月`;
+                
+                // 创建月份区域
+                const monthSection = document.createElement('div');
+                monthSection.className = 'month-section month-section1';
+                monthSection.setAttribute('data-year-month', monthKey);
+                
+                // 月份标题
+                const monthHeader = document.createElement('div');
+                monthHeader.className = 'month-header';
+                monthHeader.innerHTML = `
+                    <span>${monthName}</span>
+                    <span class="toggle-icon">▼</span>
+                `;
+                
+                // 月份内容
+                const monthContent = document.createElement('div');
+                monthContent.className = 'month-content';
+                
+                // 创建表格
+                const table = document.createElement('table');
+                const thead = document.createElement('thead');
+                const tbody = document.createElement('tbody');
+                
+                // 创建表头
+                const headerRow = document.createElement('tr');
+                const headers = ['日期', '星期', '类型', '企微轮换人员'];
+                headers.forEach(headerText => {
+                    const th = document.createElement('th');
+                    th.textContent = headerText;
+                    headerRow.appendChild(th);
+                });
+                thead.appendChild(headerRow);
+                table.appendChild(thead);
+                
+                // 填充数据
+                monthData.forEach(day => {
+                    const row = document.createElement('tr');
+                    
+                    // 标记今天
+                    const currentDateCopy = new Date(day.date);
+                    currentDateCopy.setHours(0, 0, 0, 0);
+                    if (currentDateCopy.getTime() === today.getTime()) {
+                        row.classList.add('today');
+                    }
+                    
+                    // 标记特殊日期
+                    if (day.isSpecial) {
+                        row.classList.add('special-date');
+                    }
+                    
+                    // 日期
+                    const dateCell = document.createElement('td');
+                    dateCell.textContent = day.dateStr;
+                    row.appendChild(dateCell);
+                    
+                    // 星期
+                    const dayCell = document.createElement('td');
+                    const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+                    dayCell.textContent = days[day.dayOfWeek];
+                    row.appendChild(dayCell);
+                    
+                    // 类型
+                    const typeCell = document.createElement('td');
+                    let dayType = '';
+                    if (day.dayOfWeek >= 1 && day.dayOfWeek <= 5) {
+                        dayType = '工作日';
+                        row.classList.add('weekday');
+                    } else {
+                        dayType = '周末';
+                        row.classList.add('weekend');
+                    }
+                    typeCell.textContent = dayType;
+                    row.appendChild(typeCell);
+                    
+                    // 值班人员
+                    const staffCell = document.createElement('td');
+                    let staffName;
+                    if (day.staffIndex < staffList1.length) {
+                        staffName = staffList1[day.staffIndex];
+                    } else {
+                        const weekendIndex = day.staffIndex - staffList1.length;
+                        staffName = staffList1z[weekendIndex];
+                    }
+                    staffCell.textContent = staffName;
+                    staffCell.setAttribute('data-date', day.dateStr);
+                    staffCell.setAttribute('data-staff-index', day.staffIndex);
+                    staffCell.style.cursor = 'pointer';
+                    staffCell.title = '点击修改值班人员';
+                    
+                    // 添加点击事件以修改值班人员
+                    staffCell.addEventListener('click', function() {
+                        editScheduleStaff1(day.dateStr, staffCell);
+                    });
+                    
+                    row.appendChild(staffCell);
+                    
+                    tbody.appendChild(row);
+                });
+                
+                table.appendChild(tbody);
+                monthContent.appendChild(table);
+                
+                // 折叠/展开功能
+                monthHeader.addEventListener('click', function() {
+                    monthContent.classList.toggle('collapsed');
+                    const icon = monthHeader.querySelector('.toggle-icon');
+                    icon.textContent = monthContent.classList.contains('collapsed') ? '▶' : '▼';
+                });
+                
+                monthSection.appendChild(monthHeader);
+                monthSection.appendChild(monthContent);
+                scheduleTable.appendChild(monthSection);
+            });
+            
+            // 渲染特殊日期列表
+            renderSpecialDatesList1();
+            
+            // 如果之前有筛选条件，应用筛选
+            if (currentFilterYear1 && currentFilterMonth1) {
+                filterByMonth1();
+            } else {
+                // 默认筛选到2025年10月
+                currentFilterYear1 = "2025";
+                currentFilterMonth1 = "10";
+                document.getElementById('yearSelect1').value = currentFilterYear1;
+                document.getElementById('monthSelect1').value = currentFilterMonth1;
+                filterByMonth1();
+            }
+            
+            // 生成合并排班结果
+            generateCombinedSchedule();
+            
+            // 保存到本地存储
+            saveToLocalStorage();
+        }
+        
+        function generateSchedule2() {
+            if (staffList2.length === 0) {
+                alert('请先为排班表2添加人员');
+                return;
+            }
+            
+            const startDate = new Date(document.getElementById('startDate2').value);
+            const endDate = new Date(document.getElementById('endDate2').value);
+            const schedule2Start = parseInt(document.getElementById('schedule2Start').value);
+            
+            if (startDate >= endDate) {
+                alert('结束日期必须晚于开始日期');
+                return;
+            }
+            
+            const scheduleTable = document.getElementById('scheduleTable2');
+            scheduleTable.innerHTML = '';
+            
+            // 生成排班数据2 - 按顺序不分周末和工作日
+            let currentDate = new Date(startDate);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            
+            // 按月分组数据
+            const scheduleByMonth = {};
+            
+            // 从起始人员开始
+            let schedule2Index = schedule2Start;
+            
+            while (currentDate <= endDate) {
+                const yearMonth = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
+                
+                if (!scheduleByMonth[yearMonth]) {
+                    scheduleByMonth[yearMonth] = [];
+                }
+                
+                const dayOfWeek = currentDate.getDay();
+                const dateStr = formatDate(currentDate);
+                
+                // 检查是否已有排班结果2数据或特殊日期
+                let staffIndex;
+                if (schedule2Data[dateStr] !== undefined) {
+                    staffIndex = schedule2Data[dateStr];
+                } else if (specialDates2[dateStr] !== undefined) {
+                    staffIndex = specialDates2[dateStr];
+                } else {
+                    // 如果没有，则按顺序分配
+                    staffIndex = schedule2Index % staffList2.length;
+                    schedule2Index = (schedule2Index + 1) % staffList2.length;
+                }
+                
+                scheduleByMonth[yearMonth].push({
+                    date: new Date(currentDate),
+                    dateStr: dateStr,
+                    dayOfWeek: dayOfWeek,
+                    staffIndex: staffIndex,
+                    isCustom: schedule2Data[dateStr] !== undefined,
+                    isSpecial: specialDates2[dateStr] !== undefined
+                });
+                
+                // 增加一天
+                currentDate.setDate(currentDate.getDate() + 1);
+            }
+            
+            // 保存排班数据
+            schedule2Data = scheduleByMonth;
+            
+            // 按月创建表格
+            Object.keys(scheduleByMonth).sort().forEach(monthKey => {
+                const monthData = scheduleByMonth[monthKey];
+                const firstDate = monthData[0].date;
+                const monthName = `${firstDate.getFullYear()}年${firstDate.getMonth() + 1}月`;
+                
+                // 创建月份区域
+                const monthSection = document.createElement('div');
+                monthSection.className = 'month-section month-section2';
+                monthSection.setAttribute('data-year-month', monthKey);
+                
+                // 月份标题
+                const monthHeader = document.createElement('div');
+                monthHeader.className = 'month-header';
+                monthHeader.innerHTML = `
+                    <span>${monthName}</span>
+                    <span class="toggle-icon">▼</span>
+                `;
+                
+                // 月份内容
+                const monthContent = document.createElement('div');
+                monthContent.className = 'month-content';
+                
+                // 创建表格
+                const table = document.createElement('table');
+                const thead = document.createElement('thead');
+                const tbody = document.createElement('tbody');
+                
+                // 创建表头
+                const headerRow = document.createElement('tr');
+                const headers = ['日期', '星期', '类型', '每日轮换人员'];
+                headers.forEach(headerText => {
+                    const th = document.createElement('th');
+                    th.textContent = headerText;
+                    headerRow.appendChild(th);
+                });
+                thead.appendChild(headerRow);
+                table.appendChild(thead);
+                
+                // 填充数据
+                monthData.forEach(day => {
+                    const row = document.createElement('tr');
+                    
+                    // 标记今天
+                    const currentDateCopy = new Date(day.date);
+                    currentDateCopy.setHours(0, 0, 0, 0);
+                    if (currentDateCopy.getTime() === today.getTime()) {
+                        row.classList.add('today');
+                    }
+                    
+                    // 标记自定义日期
+                    if (day.isCustom) {
+                        row.classList.add('special-date');
+                    }
+                    
+                    // 日期
+                    const dateCell = document.createElement('td');
+                    dateCell.textContent = day.dateStr;
+                    row.appendChild(dateCell);
+                    
+                    // 星期
+                    const dayCell = document.createElement('td');
+                    const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+                    dayCell.textContent = days[day.dayOfWeek];
+                    row.appendChild(dayCell);
+                    
+                    // 类型
+                    const typeCell = document.createElement('td');
+                    let dayType = '';
+                    if (day.dayOfWeek >= 1 && day.dayOfWeek <= 5) {
+                        dayType = '工作日';
+                        row.classList.add('weekday');
+                    } else {
+                        dayType = '周末';
+                        row.classList.add('weekend');
+                    }
+                    typeCell.textContent = dayType;
+                    row.appendChild(typeCell);
+                    
+                    // 值班人员
+                    const staffCell = document.createElement('td');
+                    staffCell.textContent = staffList2[day.staffIndex];
+                    staffCell.setAttribute('data-date', day.dateStr);
+                    staffCell.setAttribute('data-staff-index', day.staffIndex);
+                    staffCell.style.cursor = 'pointer';
+                    staffCell.title = '点击修改值班人员';
+                    
+                    // 添加点击事件以修改值班人员
+                    staffCell.addEventListener('click', function() {
+                        editScheduleStaff2(day.dateStr, staffCell);
+                    });
+                    
+                    row.appendChild(staffCell);
+                    
+                    tbody.appendChild(row);
+                });
+                
+                table.appendChild(tbody);
+                monthContent.appendChild(table);
+                
+                // 折叠/展开功能
+                monthHeader.addEventListener('click', function() {
+                    monthContent.classList.toggle('collapsed');
+                    const icon = monthHeader.querySelector('.toggle-icon');
+                    icon.textContent = monthContent.classList.contains('collapsed') ? '▶' : '▼';
+                });
+                
+                monthSection.appendChild(monthHeader);
+                monthSection.appendChild(monthContent);
+                scheduleTable.appendChild(monthSection);
+            });
+            
+            // 渲染特殊日期列表
+            renderSpecialDatesList2();
+            
+            // 如果之前有筛选条件，应用筛选
+            if (currentFilterYear2 && currentFilterMonth2) {
+                filterByMonth2();
+            } else {
+                // 默认筛选到2025年10月
+                currentFilterYear2 = "2025";
+                currentFilterMonth2 = "10";
+                document.getElementById('yearSelect2').value = currentFilterYear2;
+                document.getElementById('monthSelect2').value = currentFilterMonth2;
+                filterByMonth2();
+            }
+            
+            // 生成合并排班结果
+            generateCombinedSchedule();
+            
+            // 保存到本地存储
+            saveToLocalStorage();
+        }
+        
+        function generateCombinedSchedule() {
+            const combinedTable = document.getElementById('combinedTable');
+            combinedTable.innerHTML = '';
+            
+            // 获取两个排班表的日期范围
+            const startDate1 = new Date(document.getElementById('startDate1').value);
+            const endDate1 = new Date(document.getElementById('endDate1').value);
+            const startDate2 = new Date(document.getElementById('startDate2').value);
+            const endDate2 = new Date(document.getElementById('endDate2').value);
+            
+            // 确定合并排班的日期范围（取两个排班表的并集）
+            const startDate = startDate1 < startDate2 ? startDate1 : startDate2;
+            const endDate = endDate1 > endDate2 ? endDate1 : endDate2;
+            
+            if (startDate >= endDate) {
+                combinedTable.innerHTML = '<p>请先生成两个排班表</p>';
+                return;
+            }
+            
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            
+            // 按月分组数据
+            const scheduleByMonth = {};
+            
+            let currentDate = new Date(startDate);
+            while (currentDate <= endDate) {
+                const yearMonth = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
+                
+                if (!scheduleByMonth[yearMonth]) {
+                    scheduleByMonth[yearMonth] = [];
+                }
+                
+                const dayOfWeek = currentDate.getDay();
+                const dateStr = formatDate(currentDate);
+                
+                // 获取排班表1的值班人员
+                let staff1Name = '-';
+                let isSpecial1 = false;
+                
+                // 查找该日期在排班表1中的排班数据
+                // 首先检查特殊日期
+                if (specialDates1[dateStr] !== undefined) {
+                    const staffIndex = specialDates1[dateStr];
+                    if (staffIndex < staffList1.length) {
+                        staff1Name = staffList1[staffIndex];
+                    } else {
+                        const weekendIndex = staffIndex - staffList1.length;
+                        staff1Name = staffList1z[weekendIndex];
+                    }
+                    isSpecial1 = true;
+                } else {
+                    // 如果不是特殊日期，则从排班表1数据中查找
+                    for (const monthKey in schedule1Data) {
+                        const monthData = schedule1Data[monthKey];
+                        const dayData = monthData.find(day => day.dateStr === dateStr);
+                        if (dayData) {
+                            if (dayData.staffIndex < staffList1.length) {
+                                staff1Name = staffList1[dayData.staffIndex];
+                            } else {
+                                const weekendIndex = dayData.staffIndex - staffList1.length;
+                                staff1Name = staffList1z[weekendIndex];
+                            }
+                            isSpecial1 = dayData.isSpecial;
+                            break;
+                        }
+                    }
+                }
+                
+                // 获取排班表2的值班人员
+                let staff2Name = '-';
+                let isSpecial2 = false;
+                
+                // 查找该日期在排班表2中的排班数据
+                // 首先检查特殊日期和自定义排班
+                if (schedule2Data[dateStr] !== undefined) {
+                    staff2Name = staffList2[schedule2Data[dateStr]];
+                    isSpecial2 = true;
+                } else if (specialDates2[dateStr] !== undefined) {
+                    staff2Name = staffList2[specialDates2[dateStr]];
+                    isSpecial2 = true;
+                } else {
+                    // 如果不是特殊日期，则从排班表2数据中查找
+                    for (const monthKey in schedule2Data) {
+                        const monthData = schedule2Data[monthKey];
+                        const dayData = monthData.find(day => day.dateStr === dateStr);
+                        if (dayData) {
+                            staff2Name = staffList2[dayData.staffIndex];
+                            isSpecial2 = dayData.isSpecial || dayData.isCustom;
+                            break;
+                        }
+                    }
+                }
+                
+                scheduleByMonth[yearMonth].push({
+                    date: new Date(currentDate),
+                    dateStr: dateStr,
+                    dayOfWeek: dayOfWeek,
+                    staff1: staff1Name,
+                    staff2: staff2Name,
+                    isSpecial1: isSpecial1,
+                    isSpecial2: isSpecial2
+                });
+                
+                // 增加一天
+                currentDate.setDate(currentDate.getDate() + 1);
+            }
+            
+            // 按月创建表格
+            Object.keys(scheduleByMonth).sort().forEach(monthKey => {
+                const monthData = scheduleByMonth[monthKey];
+                const firstDate = monthData[0].date;
+                const monthName = `${firstDate.getFullYear()}年${firstDate.getMonth() + 1}月`;
+                
+                // 创建月份区域
+                const monthSection = document.createElement('div');
+                monthSection.className = 'month-section month-section-combined';
+                monthSection.setAttribute('data-year-month', monthKey);
+                
+                // 月份标题
+                const monthHeader = document.createElement('div');
+                monthHeader.className = 'month-header';
+                monthHeader.innerHTML = `
+                    <span>${monthName}</span>
+                    <span class="toggle-icon">▼</span>
+                `;
+                
+                // 月份内容
+                const monthContent = document.createElement('div');
+                monthContent.className = 'month-content';
+                
+                // 创建表格
+                const table = document.createElement('table');
+                const thead = document.createElement('thead');
+                const tbody = document.createElement('tbody');
+                
+                // 创建表头
+                const headerRow = document.createElement('tr');
+                const headers = ['日期', '星期', '类型', '企微轮换人员', '每日轮换人员'];
+                headers.forEach(headerText => {
+                    const th = document.createElement('th');
+                    th.textContent = headerText;
+                    headerRow.appendChild(th);
+                });
+                thead.appendChild(headerRow);
+                table.appendChild(thead);
+                
+                // 填充数据
+                monthData.forEach(day => {
+                    const row = document.createElement('tr');
+                    
+                    // 标记今天
+                    const currentDateCopy = new Date(day.date);
+                    currentDateCopy.setHours(0, 0, 0, 0);
+                    if (currentDateCopy.getTime() === today.getTime()) {
+                        row.classList.add('today');
+                    }
+                    
+                    // 日期
+                    const dateCell = document.createElement('td');
+                    dateCell.textContent = day.dateStr;
+                    row.appendChild(dateCell);
+                    
+                    // 星期
+                    const dayCell = document.createElement('td');
+                    const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+                    dayCell.textContent = days[day.dayOfWeek];
+                    row.appendChild(dayCell);
+                    
+                    // 类型
+                    const typeCell = document.createElement('td');
+                    let dayType = '';
+                    if (day.dayOfWeek >= 1 && day.dayOfWeek <= 5) {
+                        dayType = '工作日';
+                        row.classList.add('weekday');
+                    } else {
+                        dayType = '周末';
+                        row.classList.add('weekend');
+                    }
+                    typeCell.textContent = dayType;
+                    row.appendChild(typeCell);
+                    
+                    // 值班人员表1
+                    const staff1Cell = document.createElement('td');
+                    staff1Cell.textContent = day.staff1;
+                    if (day.isSpecial1) {
+                        staff1Cell.classList.add('special-date');
+                    }
+                    row.appendChild(staff1Cell);
+                    
+                    // 值班人员表2
+                    const staff2Cell = document.createElement('td');
+                    staff2Cell.textContent = day.staff2;
+                    if (day.isSpecial2) {
+                        staff2Cell.classList.add('special-date');
+                    }
+                    row.appendChild(staff2Cell);
+                    
+                    tbody.appendChild(row);
+                });
+                
+                table.appendChild(tbody);
+                monthContent.appendChild(table);
+                
+                // 折叠/展开功能
+                monthHeader.addEventListener('click', function() {
+                    monthContent.classList.toggle('collapsed');
+                    const icon = monthHeader.querySelector('.toggle-icon');
+                    icon.textContent = monthContent.classList.contains('collapsed') ? '▶' : '▼';
+                });
+                
+                monthSection.appendChild(monthHeader);
+                monthSection.appendChild(monthContent);
+                combinedTable.appendChild(monthSection);
+            });
+            
+            // 如果之前有筛选条件，应用筛选
+            if (currentFilterYearCombined && currentFilterMonthCombined) {
+                filterByMonthCombined();
+            } else {
+                // 默认筛选到2025年10月
+                currentFilterYearCombined = "2025";
+                currentFilterMonthCombined = "10";
+                document.getElementById('yearSelectCombined').value = currentFilterYearCombined;
+                document.getElementById('monthSelectCombined').value = currentFilterMonthCombined;
+                filterByMonthCombined();
+            }
+            
+            // 保存到本地存储
+            saveToLocalStorage();
+        }
+        
+        function editScheduleStaff1(dateStr, staffCell) {
+            const currentStaffIndex = parseInt(staffCell.getAttribute('data-staff-index'));
+            const select = document.createElement('select');
+            
+            // 添加工作日人员
+            staffList1.forEach((staff, index) => {
+                const option = document.createElement('option');
+                option.value = index;
+                option.textContent = `${staff} (工作日)`;
+                if (index === currentStaffIndex) {
+                    option.selected = true;
+                }
+                select.appendChild(option);
+            });
+            
+            // 添加周末人员
+            staffList1z.forEach((staff, index) => {
+                const option = document.createElement('option');
+                option.value = index + staffList1.length;
+                option.textContent = `${staff} (周末)`;
+                if ((index + staffList1.length) === currentStaffIndex) {
+                    option.selected = true;
+                }
+                select.appendChild(option);
+            });
+            
+            // 替换单元格内容
+            staffCell.innerHTML = '';
+            staffCell.appendChild(select);
+            select.focus();
+            
+            // 保存修改
+            const saveEdit = function() {
+                const newStaffIndex = parseInt(select.value);
+                specialDates1[dateStr] = newStaffIndex;
+                
+                // 更新显示
+                let staffName;
+                if (newStaffIndex < staffList1.length) {
+                    staffName = staffList1[newStaffIndex];
+                } else {
+                    const weekendIndex = newStaffIndex - staffList1.length;
+                    staffName = staffList1z[weekendIndex];
+                }
+                staffCell.textContent = staffName;
+                staffCell.setAttribute('data-staff-index', newStaffIndex);
+                
+                // 重新渲染特殊日期列表
+                renderSpecialDatesList1();
+                
+                // 实时更新合并表
+                generateCombinedSchedule();
+                
+                // 保存到本地存储
+                saveToLocalStorage();
+            };
+            
+            // 回车保存
+            select.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    saveEdit();
+                } else if (e.key === 'Escape') {
+                    // 取消编辑
+                    let staffName;
+                    if (currentStaffIndex < staffList1.length) {
+                        staffName = staffList1[currentStaffIndex];
+                    } else {
+                        const weekendIndex = currentStaffIndex - staffList1.length;
+                        staffName = staffList1z[weekendIndex];
+                    }
+                    staffCell.textContent = staffName;
+                    staffCell.setAttribute('data-staff-index', currentStaffIndex);
+                }
+            });
+            
+            // 失去焦点保存
+            select.addEventListener('blur', function() {
+                saveEdit();
+            });
+            
+            // 变更时保存
+            select.addEventListener('change', saveEdit);
+        }
+        
+        function editScheduleStaff2(dateStr, staffCell) {
+            const currentStaffIndex = parseInt(staffCell.getAttribute('data-staff-index'));
+            const select = document.createElement('select');
+            
+            staffList2.forEach((staff, index) => {
+                const option = document.createElement('option');
+                option.value = index;
+                option.textContent = staff;
+                if (index === currentStaffIndex) {
+                    option.selected = true;
+                }
+                select.appendChild(option);
+            });
+            
+            // 替换单元格内容
+            staffCell.innerHTML = '';
+            staffCell.appendChild(select);
+            select.focus();
+            
+            // 保存修改
+            const saveEdit = function() {
+                const newStaffIndex = parseInt(select.value);
+                schedule2Data[dateStr] = newStaffIndex;
+                
+                // 更新显示
+                staffCell.textContent = staffList2[newStaffIndex];
+                staffCell.setAttribute('data-staff-index', newStaffIndex);
+                
+                // 实时更新合并表
+                generateCombinedSchedule();
+                
+                // 保存到本地存储
+                saveToLocalStorage();
+            };
+            
+            // 回车保存
+            select.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    saveEdit();
+                } else if (e.key === 'Escape') {
+                    // 取消编辑
+                    staffCell.textContent = staffList2[currentStaffIndex];
+                    staffCell.setAttribute('data-staff-index', currentStaffIndex);
+                }
+            });
+            
+            // 失去焦点保存
+            select.addEventListener('blur', function() {
+                saveEdit();
+            });
+            
+            // 变更时保存
+            select.addEventListener('change', saveEdit);
+        }
+        
+        function exportToCSV1() {
+            if (staffList1.length === 0 && staffList1z.length === 0) {
+                alert('没有排班数据可导出');
+                return;
+            }
+            
+            const startDate = new Date(document.getElementById('startDate1').value);
+            const endDate = new Date(document.getElementById('endDate1').value);
+            const weekdayStartIndex = parseInt(document.getElementById('weekdayStart1').value);
+            const weekendStartIndex = parseInt(document.getElementById('weekendStart1').value);
+            
+            let csvContent = "日期,星期,类型,值班人员,备注\n";
+            
+            let currentDate = new Date(startDate);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            
+            // 计算工作日和周末的起始索引（在顺序数组中的位置）
+            let weekdayOrderIndex = weekdayOrder1.indexOf(weekdayStartIndex);
+            let weekendOrderIndex = weekendOrder1.indexOf(weekendStartIndex);
+            
+            while (currentDate <= endDate) {
+                const dayOfWeek = currentDate.getDay();
+                const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+                const dateStr = formatDate(currentDate);
+                
+                let dayType = '';
+                let staffIndex;
+                let note = '';
+                let staffName = '';
+                
+                // 检查是否为特殊日期
+                if (specialDates1[dateStr] !== undefined) {
+                    staffIndex = specialDates1[dateStr];
+                    note = '特殊日期';
+                } else if (dayOfWeek >= 1 && dayOfWeek <= 5) {
+                    dayType = '工作日';
+                    // 工作日：使用工作日顺序
+                    if (staffList1.length > 0) {
+                        const orderIndex = weekdayOrderIndex % weekdayOrder1.length;
+                        staffIndex = weekdayOrder1[orderIndex];
+                        weekdayOrderIndex = (weekdayOrderIndex + 1) % weekdayOrder1.length;
+                    } else {
+                        staffIndex = 0;
+                        note = '无工作日人员';
+                    }
+                } else {
+                    dayType = '周末';
+                    // 周末：使用周末顺序
+                    if (staffList1z.length > 0) {
+                        const orderIndex = weekendOrderIndex % weekendOrder1.length;
+                        staffIndex = weekendOrder1[orderIndex];
+                        weekendOrderIndex = (weekendOrderIndex + 1) % weekendOrder1.length;
+                        staffIndex += staffList1.length; // 添加偏移量
+                    } else {
+                        staffIndex = staffList1.length;
+                        note = '无周末人员';
+                    }
+                }
+                
+                // 获取人员姓名
+                if (staffIndex < staffList1.length) {
+                    staffName = staffList1[staffIndex];
+                } else {
+                    const weekendIndex = staffIndex - staffList1.length;
+                    staffName = staffList1z[weekendIndex];
+                }
+                
+                csvContent += `${dateStr},${days[dayOfWeek]},${dayType},${staffName},${note}\n`;
+                
+                // 增加一天
+                currentDate.setDate(currentDate.getDate() + 1);
+            }
+            
+            // 创建下载链接
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', `排班表1_${formatDate(startDate)}_${formatDate(endDate)}.csv`);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+        
+        function exportToCSV2() {
+            if (staffList2.length === 0) {
+                alert('没有排班数据可导出');
+                return;
+            }
+            
+            const startDate = new Date(document.getElementById('startDate2').value);
+            const endDate = new Date(document.getElementById('endDate2').value);
+            const schedule2Start = parseInt(document.getElementById('schedule2Start').value);
+            
+            let csvContent = "日期,星期,类型,值班人员,备注\n";
+            
+            let currentDate = new Date(startDate);
+            let schedule2Index = schedule2Start;
+            
+            while (currentDate <= endDate) {
+                const dayOfWeek = currentDate.getDay();
+                const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+                const dateStr = formatDate(currentDate);
+                
+                let dayType = '';
+                let staffIndex;
+                let note = '';
+                
+                // 检查是否已有排班结果2数据或特殊日期
+                if (schedule2Data[dateStr] !== undefined) {
+                    staffIndex = schedule2Data[dateStr];
+                    note = '自定义';
+                } else if (specialDates2[dateStr] !== undefined) {
+                    staffIndex = specialDates2[dateStr];
+                    note = '特殊日期';
+                } else {
+                    // 如果没有，则按顺序分配
+                    staffIndex = schedule2Index % staffList2.length;
+                    schedule2Index = (schedule2Index + 1) % staffList2.length;
+                }
+                
+                if (dayOfWeek >= 1 && dayOfWeek <= 5) {
+                    dayType = '工作日';
+                } else {
+                    dayType = '周末';
+                }
+                
+                csvContent += `${dateStr},${days[dayOfWeek]},${dayType},${staffList2[staffIndex]},${note}\n`;
+                
+                // 增加一天
+                currentDate.setDate(currentDate.getDate() + 1);
+            }
+            
+            // 创建下载链接
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', `排班表2_${formatDate(startDate)}_${formatDate(endDate)}.csv`);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+        
+        function exportToCSVCombined() {
+            const startDate1 = new Date(document.getElementById('startDate1').value);
+            const endDate1 = new Date(document.getElementById('endDate1').value);
+            const startDate2 = new Date(document.getElementById('startDate2').value);
+            const endDate2 = new Date(document.getElementById('endDate2').value);
+            
+            // 确定合并排班的日期范围（取两个排班表的并集）
+            const startDate = startDate1 < startDate2 ? startDate1 : startDate2;
+            const endDate = endDate1 > endDate2 ? endDate1 : endDate2;
+            
+            if (startDate >= endDate) {
+                alert('没有排班数据可导出');
+                return;
+            }
+            
+            let csvContent = "日期,星期,类型,值班人员表1,值班人员表2\n";
+            
+            let currentDate = new Date(startDate);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            
+            while (currentDate <= endDate) {
+                const dayOfWeek = currentDate.getDay();
+                const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+                const dateStr = formatDate(currentDate);
+                
+                let dayType = '';
+                if (dayOfWeek >= 1 && dayOfWeek <= 5) {
+                    dayType = '工作日';
+                } else {
+                    dayType = '周末';
+                }
+                
+                // 获取排班表1的值班人员
+                let staff1Name = '-';
+                
+                // 查找该日期在排班表1中的排班数据
+                for (const monthKey in schedule1Data) {
+                    const monthData = schedule1Data[monthKey];
+                    const dayData = monthData.find(day => day.dateStr === dateStr);
+                    if (dayData) {
+                        if (dayData.staffIndex < staffList1.length) {
+                            staff1Name = staffList1[dayData.staffIndex];
+                        } else {
+                            const weekendIndex = dayData.staffIndex - staffList1.length;
+                            staff1Name = staffList1z[weekendIndex];
+                        }
+                        break;
+                    }
+                }
+                
+                // 获取排班表2的值班人员
+                let staff2Name = '-';
+                
+                // 查找该日期在排班表2中的排班数据
+                for (const monthKey in schedule2Data) {
+                    const monthData = schedule2Data[monthKey];
+                    const dayData = monthData.find(day => day.dateStr === dateStr);
+                    if (dayData) {
+                        staff2Name = staffList2[dayData.staffIndex];
+                        break;
+                    }
+                }
+                
+                csvContent += `${dateStr},${days[dayOfWeek]},${dayType},${staff1Name},${staff2Name}\n`;
+                
+                // 增加一天
+                currentDate.setDate(currentDate.getDate() + 1);
+            }
+            
+            // 创建下载链接
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', `合并排班表_${formatDate(startDate)}_${formatDate(endDate)}.csv`);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+        
+        function printSchedule1() {
+            const scheduleTable = document.getElementById('scheduleTable1');
+            if (!scheduleTable.innerHTML) {
+                alert('请先生成排班表');
+                return;
+            }
+            
+            // 获取当前显示的月份区域（不包含hidden类的）
+            const visibleMonthSections = scheduleTable.querySelectorAll('.month-section1:not(.hidden)');
+            
+            if (visibleMonthSections.length === 0) {
+                alert('没有可打印的数据');
+                return;
+            }
+            
+            // 构建打印内容
+            let printContent = '';
+            visibleMonthSections.forEach(section => {
+                printContent += section.outerHTML;
+            });
+            
+            const printWindow = window.open('', '_blank');
+            printWindow.document.write(`
+                <html>
+                <head>
+                    <title>排班表1打印</title>
+                    <style>
+                        body { font-family: sans-serif; margin: 20px; }
+                        .month-section { margin-bottom: 30px; }
+                        .month-header { background-color: #3498db; color: white; padding: 15px; font-size: 18px; font-weight: bold; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+                        th, td { border: 1px solid #000; padding: 8px; text-align: center; }
+                        th { background-color: #f2f2f2; font-weight: bold; }
+                        .weekday { background-color: #e8f4fd; }
+                        .weekend { background-color: #fff0e0; }
+                        .today { background-color: #ffeaa7; font-weight: bold; }
+                        .special-date { background-color: #e8f6f3; border: 2px solid #1abc9c; }
+                        .month-content.collapsed { display: none; }
+                        .toggle-icon { display: none; }
+                    </style>
+                </head>
+                <body>
+                    <h1>排班表1</h1>
+                    <p>生成时间: ${new Date().toLocaleString()}</p>
+                    ${printContent}
+                </body>
+                </html>
+            `);
+            printWindow.document.close();
+            printWindow.print();
+        }
+        
+        function printSchedule2() {
+            const scheduleTable = document.getElementById('scheduleTable2');
+            if (!scheduleTable.innerHTML) {
+                alert('请先生成排班表');
+                return;
+            }
+            
+            // 获取当前显示的月份区域（不包含hidden类的）
+            const visibleMonthSections = scheduleTable.querySelectorAll('.month-section2:not(.hidden)');
+            
+            if (visibleMonthSections.length === 0) {
+                alert('没有可打印的数据');
+                return;
+            }
+            
+            // 构建打印内容
+            let printContent = '';
+            visibleMonthSections.forEach(section => {
+                printContent += section.outerHTML;
+            });
+            
+            const printWindow = window.open('', '_blank');
+            printWindow.document.write(`
+                <html>
+                <head>
+                    <title>排班表2打印</title>
+                    <style>
+                        body { font-family: sans-serif; margin: 20px; }
+                        .month-section { margin-bottom: 30px; }
+                        .month-header { background-color: #3498db; color: white; padding: 15px; font-size: 18px; font-weight: bold; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+                        th, td { border: 1px solid #000; padding: 8px; text-align: center; }
+                        th { background-color: #f2f2f2; font-weight: bold; }
+                        .weekday { background-color: #e8f4fd; }
+                        .weekend { background-color: #fff0e0; }
+                        .today { background-color: #ffeaa7; font-weight: bold; }
+                        .special-date { background-color: #e8f6f3; border: 2px solid #1abc9c; }
+                        .month-content.collapsed { display: none; }
+                        .toggle-icon { display: none; }
+                    </style>
+                </head>
+                <body>
+                    <h1>排班表2</h1>
+                    <p>生成时间: ${new Date().toLocaleString()}</p>
+                    ${printContent}
+                </body>
+                </html>
+            `);
+            printWindow.document.close();
+            printWindow.print();
+        }
+        
+        function printCombinedSchedule() {
+            const combinedTable = document.getElementById('combinedTable');
+            if (!combinedTable.innerHTML) {
+                alert('请先生成排班表');
+                return;
+            }
+            
+            // 获取当前显示的月份区域（不包含hidden类的）
+            const visibleMonthSections = combinedTable.querySelectorAll('.month-section-combined:not(.hidden)');
+            
+            if (visibleMonthSections.length === 0) {
+                alert('没有可打印的数据');
+                return;
+            }
+            
+            // 构建打印内容
+            let printContent = '';
+            visibleMonthSections.forEach(section => {
+                printContent += section.outerHTML;
+            });
+            
+            const printWindow = window.open('', '_blank');
+            printWindow.document.write(`
+                <html>
+                <head>
+                    <title>合并排班表打印</title>
+                    <style>
+                        body { font-family: sans-serif; margin: 20px; }
+                        .month-section { margin-bottom: 30px; }
+                        .month-header { background-color: #3498db; color: white; padding: 15px; font-size: 18px; font-weight: bold; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+                        th, td { border: 1px solid #000; padding: 8px; text-align: center; }
+                        th { background-color: #f2f2f2; font-weight: bold; }
+                        .weekday { background-color: #e8f4fd; }
+                        .weekend { background-color: #fff0e0; }
+                        .today { background-color: #ffeaa7; font-weight: bold; }
+                        .special-date { background-color: #e8f6f3; border: 2px solid #1abc9c; }
+                        .month-content.collapsed { display: none; }
+                        .toggle-icon { display: none; }
+                    </style>
+                </head>
+                <body>
+                    <h1>合并排班表</h1>
+                    <p>生成时间: ${new Date().toLocaleString()}</p>
+                    ${printContent}
+                </body>
+                </html>
+            `);
+            printWindow.document.close();
+            printWindow.print();
+        }
+    </script>
+</body>
+</html>
